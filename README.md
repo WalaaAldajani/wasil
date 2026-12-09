@@ -1,7 +1,7 @@
 # Wasil | واصل
 
 **Course:** SDAIA Academy AE-203, Building AI Systems and Agents  
-**Developer:** Walaa Aldajani
+**Developer:** Walaa Aldajani | ولاء محسن الدعجاني
 
 Wasil is a bilingual (Arabic/English) assistant for riders of Darb, a fictional transit authority. It reads a rider's message, checks the trip status, opens a ticket for complaints, and answers policy questions with a citation, or says it does not know. All data is synthetic, and the project runs on the course's scripted simulator, so it needs no API key.
 
