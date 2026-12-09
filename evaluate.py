@@ -2,7 +2,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import hashlib
 import json
-from student_service import StudentWasil
+from service import StudentWasil
 import wasil
 import llm
 
@@ -64,7 +64,7 @@ def evaluate(root):
     assert len(cases)==len({c["id"] for c in cases})==42
     first=project["abstain_threshold"]
     second=project.get("comparison_threshold", 4.0 if first!=4 else 8.0)
-    runs=[measure(project,cases,label,t) for label,t in [("saved settings",first),("threshold experiment",second)]]
+    runs=[measure(project,cases,label,t) for label,t in [("run 1: threshold before the change",second),("run 2: saved settings",first)]]
     (root/"runs.jsonl").write_text("".join(json.dumps(r,ensure_ascii=False)+"\n" for r in runs),encoding="utf-8")
     return runs
 

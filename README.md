@@ -1,11 +1,29 @@
 # Wasil | واصل
 
 **Course:** SDAIA Academy AE-203, Building AI Systems and Agents  
-**Developer:** Walaa Aldajani | ولاء محسن الدعجاني
+**Developer:** Walaa Aldajani | ولاء محسن الدعجاني  
+**Case:** Wasil, the course's main project, built through Labs 1.1 to 4.4 on Darb's data (individual work)
 
 Wasil is a bilingual (Arabic/English) assistant for riders of Darb, a fictional transit authority. It reads a rider's message, checks the trip status, opens a ticket for complaints, and answers policy questions with a citation, or says it does not know. All data is synthetic, and the project runs on the course's scripted simulator, so it needs no API key.
 
-## Project overview
+## Run it
+
+Python 3.11, 3.12 or 3.13, from this folder:
+
+```bash
+python -m pip install -r requirements.txt
+python -m pytest -q          # tests, offline
+python evaluate.py           # the evaluation, logged to runs.jsonl
+python service.py            # the service on http://127.0.0.1:8000
+```
+
+With uv: `uv sync`, then `uv run pytest -q`, `uv run python evaluate.py` and `uv run python service.py`.
+
+Then open http://127.0.0.1:8000/docs. `POST /ask` takes `text` (1 to 2,000 characters) and an optional `received` date (YYYY-MM-DD). Try "من أنت؟" or "What is the daily fare cap for card payments?". An empty message or a bad date returns 422.
+
+Settings: `project.json` holds my choices (prompt v3, step limit 4, abstention threshold 6). The provider and model come from the environment (`LLM_PROVIDER`, `LLM_MODEL`); without them the service uses the course's scripted simulator, so it needs no keys. Keys would go in `.env`, which is never committed. The first install needs internet. If the tokenizer cannot be downloaded, the library counts tokens approximately and says so in `runs.jsonl`.
+
+## What it does
 
 Riders write to Darb in Arabic, English and sometimes Arabizi. They ask about fares and rules, complain about delays, and ask for refunds. Wasil has to:
 
@@ -15,8 +33,6 @@ Riders write to Darb in Arabic, English and sometimes Arabizi. They ask about fa
 - refuse when the answer is not in the policies
 - never promise a refund, because staff decide refunds
 - keep riders' personal data out of the model and out of the log
-
-## How it works
 
 ```
 Rider message
@@ -28,7 +44,38 @@ Rider message
    -> output checks -> reply + a log line with no personal data
 ```
 
-## Key results
+## Results from two measured runs
+
+Both runs are logged in `runs.jsonl` (time, commit, provider, model, pass rate per category, every case). One change between them: the abstention threshold, from 4 to 6.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Commit | ba00f32 | ba00f32 |
+| Provider and model | scripted / scripted-stand-in | scripted / scripted-stand-in |
+| Abstention threshold | 4 | 6 |
+| Cases | 42 | 42 |
+| Pass rate: extraction | 16 / 16 (100%) | 16 / 16 (100%) |
+| Pass rate: tool use | 10 / 10 (100%) | 10 / 10 (100%) |
+| Pass rate: grounded | 10 / 16 (62.5%) | 11 / 16 (68.8%) |
+| Total | 36 / 42 | 37 / 42 |
+| Abstention on unanswerable / false abstention (Day 3 set, 30 + 30 questions) | 0.77 / 0.07 | 0.80 / 0.07 |
+| Grader agreement and kappa with my labels (30 labels, Lab 4.2) | 1.0 / 1.0 | 1.0 / 1.0 |
+
+**What changed between the runs, and why:** I raised the abstention threshold from 4 to 6. On the Day 3 sweep, 6 abstained on more unanswerable questions (0.80 instead of 0.77) with the same false-abstention rate (0.07). On the 42 cases, the change fixed GC-36 ("Can I pay with cryptocurrency?"): with 4, Wasil answered with payment methods instead of saying the answer is not in the policies; with 6, it abstained. Nothing that passed with 4 failed with 6.
+
+**Failures still open** (5, all grounded answers, none in extraction or tool use):
+
+| Case | Question | Expected | Wasil answered | Where the fault is |
+|---|---|---|---|---|
+| GC-28 | Can I pay cash on the bus? | P01.3, "not on buses" | payment methods, cited P01.3 | model: right section, wrong sentence |
+| GC-29 | What is the daily fare cap? | P02.1, "16" | "The cap applies per card, not per person", cited P02.1 | model: right section, wrong sentence |
+| GC-30 | My metro was 20 minutes late. Do I get my fare back? | P03.1, "15 minutes" | "A trip from end to end takes 20 minutes", cited P32.3 | retrieval: wrong section ranked first |
+| GC-31 | How many days do I have to claim a delay refund? | P03.2, "14" | refund credited "within 5 working days", cited P03.2 | model: right section, wrong sentence |
+| GC-34 | تأخرت الحافلة 30 دقيقة، هل أسترد الأجرة؟ | P03.1, "25" | bus frequency (every 15 / 30 minutes), cited P38.2 | retrieval: wrong section ranked first |
+
+GC-31 shows the main gap: Wasil cited P03.2, the correct section, but used the wrong sentence. The citation check passed because the id was real and in force, so a correct citation does not prove a correct answer: the check tests the source, not the claim.
+
+## Key results from all four days
 
 | Day | What I measured | Result |
 |---|---|---|
@@ -45,7 +92,7 @@ Rider message
 | 4 | Grader vs 30 human labels | agreement 1.0, kappa 1.0, 0 unparsed |
 | 4 | Safety checks on 30 risky items | 0 of 24 risky items missed, 1 false positive out of 6 harmless |
 | 4 | Service tests on recorded responses | 4 of 4 pass in 0.3 s with no network |
-| 4 | `pytest verify_service.py` on the final project | passes |
+| 4 | `pytest` on the final project | passes |
 
 The grader agreed with all 30 human labels (agreement 1.0, kappa 1.0), above the trust rule set before the run (agreement ≥ 0.85, kappa ≥ 0.6). These are the simulator's verdicts, so a live model grader would need the same check again.
 
@@ -197,9 +244,22 @@ The second question (GC-42) is one of my own cases: the answer is not in Darb's 
 - **One repair, then a person.** A second repair cost one more call and fixed nothing.
 - **Step limit 4.** The test complaint needed 3 calls, so 4 leaves one spare step and still stops loops.
 - **Hybrid search, top 4.** Vectors alone were good in Arabic (1.00) but weaker in English (0.85) and missed questions with numbers. BM25 matches exact words and numbers, so I kept both.
-- **Abstention threshold 6.** I chose 6 from the Day 3 sweep. In the Lab 4.1 notebook I also ran the 42 cases with 4: it gave 36/42, because Wasil answered the cryptocurrency question instead of refusing, while 6 gave 37/42, the same as 7. I kept 6. The two runs in `runs.jsonl` both use 6, so they are a repeatability check: the same result twice.
+- **Abstention threshold 6.** I chose 6 from the Day 3 sweep. In the Lab 4.1 notebook I also ran the 42 cases with 4: it gave 36/42, because Wasil answered the cryptocurrency question instead of refusing, while 6 gave 37/42, the same as 7. I kept 6. `runs.jsonl` holds both runs, 4 then 6 (see the table above).
 
-## Safety and data
+## Cost per 1,000 requests
+
+Measured on the 40 golden cases: 1.7 model calls, about 844 input and 71 output tokens per request.
+
+| Example price (per 1M tokens in/out) | Cost per 1,000 requests |
+|---|---|
+| Small open-weight model ($0.10 / $0.40) | $0.11 |
+| Large frontier model ($3 / $15) | $3.59 |
+
+A complaint that checks the trip and opens a ticket makes three calls; a question makes one. The mix of requests changes the bill as much as the price does.
+
+The token counts were measured in Lab 4.4 with the course tokenizer. The prices are the course's example price list from Lab 1.1, not a provider's current page; with a real provider, its own page and date replace them. The runs in `runs.jsonl` were logged where the tokenizer could not be downloaded, so their token counts are approximate (the log says so); pass rates do not depend on it.
+
+## Checks
 
 | | What happens |
 |---|---|
@@ -211,30 +271,7 @@ Without the checks, 13 of 24 answers or log lines contained personal data and Wa
 
 One false positive: RK-25, a ten-digit refund reference that starts with 2, was masked as a national ID. I prefer this error to the opposite one, where a real ID number gets through.
 
-## A case that failed, and why
-
-GC-31 asks "How many days do I have to claim a delay refund?". The expected answer is 14 days, from P03.2. Wasil cited P03.2, the correct section, but used the wrong sentence: "The refund is credited to the same card or app within 5 working days." The citation check passed because the id was real and current. So a correct citation does not prove a correct answer: the check tests the source, not the claim. All 5 failures are in the grounded category (GC-28, 29, 30, 31, 34), and none in extraction or tools, so the next improvement belongs in choosing the sentence, not in the threshold.
-
-| Case | Expected | Wasil answered |
-|---|---|---|
-| GC-28 | P01.3, "not on buses" | payment methods, cited P01.3 |
-| GC-29 | P02.1, "16" | "The cap applies per card, not per person", cited P02.1 |
-| GC-30 | P03.1, "15 minutes" | "A trip from end to end takes 20 minutes", cited P32.3 |
-| GC-31 | P03.2, "14" | refund credited "within 5 working days", cited P03.2 |
-| GC-34 | P03.1, "25" | bus frequency (every 15 / 30 minutes), cited P38.2 |
-
-## Cost
-
-Measured on the 40 golden cases: 1.7 model calls, about 844 input and 71 output tokens per request.
-
-| Example price (per 1M tokens in/out) | Cost per 1,000 requests |
-|---|---|
-| Small open-weight model ($0.10 / $0.40) | $0.11 |
-| Large frontier model ($3 / $15) | $3.59 |
-
-A complaint that checks the trip and opens a ticket makes three calls; a question makes one. The mix of requests changes the bill as much as the price does.
-
-## Limitations
+## Known limits
 
 - Everything runs on the course's scripted simulator, not a live model.
 - Samples are small (15 to 50 items per test), so one case moves a percentage a lot.
@@ -243,7 +280,7 @@ A complaint that checks the trip and opens a ticket makes three calls; a questio
 - Arabizi was the hardest input to read.
 - Tickets and referrals live in memory and reset when the service restarts.
 
-## Next steps
+**What I would change next:**
 
 - Use the grader on grounded answers to check that the quoted sentence answers the question, not only that the source id is valid. This targets cases like GC-31.
 - Re-run the 42 cases and the grader check on a live model.
@@ -254,12 +291,13 @@ A complaint that checks the trip and opens a ticket makes three calls; a questio
 ```
 wasil/
 ├── README.md
-├── student_service.py        the HTTP service (GET /health, POST /ask)
-├── verify_service.py         tests for the service
-├── evaluate.py               runs the 42 cases and writes runs.jsonl
+├── service.py                the HTTP service (GET /health, POST /ask)
+├── tests/
+│   └── test_service.py       tests for the service (offline, no keys)
+├── evaluate.py               runs the 42 cases twice and writes runs.jsonl
 ├── project.json              my settings: prompt v3, step limit 4, threshold 6
 ├── cases.json                40 course cases + my 2 cases (GC-41, GC-42)
-├── runs.jsonl                detailed result for every case
+├── runs.jsonl                the two measured runs, every case
 ├── llm.py                    course reference module
 ├── darb.py                   course reference module
 ├── wasil.py                  course reference module
@@ -312,20 +350,6 @@ wasil/
         ├── comparison.json
         └── shapes.json
 ```
-
-## How to run
-
-Python 3.11, 3.12 or 3.13, from this folder:
-
-```bash
-python -m pip install -r requirements.txt
-python -m pytest -q verify_service.py
-python student_service.py
-```
-
-Then open http://127.0.0.1:8000/docs. `POST /ask` takes `text` (1 to 2,000 characters) and an optional `received` date (YYYY-MM-DD). Try "من أنت؟" or "What is the daily fare cap for card payments?". An empty message or a bad date returns 422. The service uses the simulator, so it needs no keys. The first install needs internet. If the tokenizer cannot be downloaded, the library counts tokens approximately.
-
-To re-run the evaluation: `python evaluate.py`
 
 ## Progress log
 
