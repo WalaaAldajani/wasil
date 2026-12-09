@@ -1,4 +1,8 @@
-"""Wasil classroom service, using the team's saved settings and Darb's synthetic data."""
+"""Wasil as a web service, on the capstone starter's contract (Settings, build_assistant, make_app).
+
+Run:  uv run uvicorn service:app
+Settings come from the environment or project.json; nothing secret is hard-coded. Darb's data is synthetic.
+"""
 from datetime import date
 from pathlib import Path
 import json
@@ -24,6 +28,35 @@ class Ask(BaseModel):
         if not value.strip():
             raise ValueError("Enter a rider question.")
         return value.strip()
+
+
+ROOT = Path(__file__).resolve().parent
+PROJECT = json.loads((ROOT / "project.json").read_text(encoding="utf-8"))
+
+
+class Settings(BaseModel):
+    provider: str
+    model: str
+    status_timeout: float = 1.0
+    abstain_below: float = float(PROJECT["abstain_threshold"])
+    step_limit: int = int(PROJECT["step_limit"])
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        return cls(provider=os.getenv("LLM_PROVIDER", llm.PROVIDER), model=os.getenv("LLM_MODEL", llm.MODEL),
+                   status_timeout=float(os.getenv("WASIL_STATUS_TIMEOUT", "1.0")),
+                   abstain_below=float(os.getenv("WASIL_ABSTAIN_BELOW", str(PROJECT["abstain_threshold"]))),
+                   step_limit=int(os.getenv("WASIL_STEP_LIMIT", str(PROJECT["step_limit"]))))
+
+
+class Reply(BaseModel):
+    answer: str
+    kind: str
+    citations: list[str]
+    abstained: bool
+    flags: list[str]
+    disclosure: str
+    tool_calls: list[dict] = []
 
 
 class StudentWasil(wasil.Wasil):
@@ -57,21 +90,35 @@ class StudentWasil(wasil.Wasil):
         return result
 
 
-def build_app(project):
-    assistant = StudentWasil(project)
+def build_assistant(settings: Settings) -> StudentWasil:
+    """Wasil with the saved settings: threshold, step limit and status timeout."""
+    project = dict(PROJECT, abstain_threshold=settings.abstain_below, step_limit=settings.step_limit)
+    w = StudentWasil(project)
+    w.STATUS_TIMEOUT = settings.status_timeout
+    return w
+
+
+def make_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    assistant = build_assistant(settings)
     app = FastAPI(title="Wasil", version="1.0")
 
     @app.get("/health")
-    def health():
-        return {"status": "ok", "mode": llm.PROVIDER, "team": project["team"]}
+    def health() -> dict:
+        return {"status": "ok", "provider": settings.provider, "model": settings.model}
 
-    @app.post("/ask")
-    def ask(request: Ask):
-        return assistant.answer(request.text, request.received.isoformat())
+    @app.post("/ask", response_model=Reply)
+    def ask(req: Ask) -> Reply:
+        out = assistant.answer(req.text, req.received.isoformat())
+        return Reply(answer=out["answer"], kind=out["kind"], citations=out["citations"], abstained=out["abstained"],
+                     flags=out["flags"], disclosure=out["disclosure"], tool_calls=out.get("tool_calls", []))
+
     return app
+
+
+app = make_app()
 
 
 if __name__ == "__main__":
     import uvicorn
-    project = json.loads(Path(__file__).with_name("project.json").read_text(encoding="utf-8"))
-    uvicorn.run(build_app(project), host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8000)

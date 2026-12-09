@@ -6,22 +6,24 @@
 
 Wasil is a bilingual (Arabic/English) assistant for riders of Darb, a fictional transit authority. It reads a rider's message, checks the trip status, opens a ticket for complaints, and answers policy questions with a citation, or says it does not know. All data is synthetic, and the project runs on the course's scripted simulator, so it needs no API key.
 
+**Documents:** [Technical report](docs/TECHNICAL_REPORT.md) · [Requirements and evidence](docs/RUBRIC_COMPLIANCE.md) · [Submission manifest](submission_manifest.json) · [Measured runs](runs.jsonl)
+
 ## Run it
 
 Python 3.11, 3.12 or 3.13, from this folder:
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pytest -q          # tests, offline
+python -m pytest -q          # 10 tests, offline
 python evaluate.py           # the evaluation, logged to runs.jsonl
-python service.py            # the service on http://127.0.0.1:8000
+uvicorn service:app          # the service on http://127.0.0.1:8000
 ```
 
-With uv: `uv sync`, then `uv run pytest -q`, `uv run python evaluate.py` and `uv run python service.py`.
+With uv: `uv sync`, then `uv run pytest -q`, `uv run python evaluate.py` and `uv run uvicorn service:app`.
 
 Then open http://127.0.0.1:8000/docs. `POST /ask` takes `text` (1 to 2,000 characters) and an optional `received` date (YYYY-MM-DD). Try "من أنت؟" or "What is the daily fare cap for card payments?". An empty message or a bad date returns 422.
 
-Settings: `project.json` holds my choices (prompt v3, step limit 4, abstention threshold 6). The provider and model come from the environment (`LLM_PROVIDER`, `LLM_MODEL`); without them the service uses the course's scripted simulator, so it needs no keys. Keys would go in `.env`, which is never committed. The first install needs internet. If the tokenizer cannot be downloaded, the library counts tokens approximately and says so in `runs.jsonl`.
+Settings: `project.json` holds my choices (prompt v3, step limit 4, abstention threshold 6). The service follows the capstone starter's contract (`Settings`, `build_assistant`, `make_app`). Settings come from the environment (`LLM_PROVIDER`, `LLM_MODEL`, `WASIL_STATUS_TIMEOUT`, `WASIL_ABSTAIN_BELOW`, `WASIL_STEP_LIMIT`); without them the service uses the course's scripted simulator, so it needs no keys. Keys would go in `.env`, which is never committed. The first install needs internet. If the tokenizer cannot be downloaded, the library counts tokens approximately and says so in `runs.jsonl`.
 
 ## What it does
 
@@ -92,7 +94,7 @@ GC-31 shows the main gap: Wasil cited P03.2, the correct section, but used the w
 | 4 | Grader vs 30 human labels | agreement 1.0, kappa 1.0, 0 unparsed |
 | 4 | Safety checks on 30 risky items | 0 of 24 risky items missed, 1 false positive out of 6 harmless |
 | 4 | Service tests on recorded responses | 4 of 4 pass in 0.3 s with no network |
-| 4 | `pytest` on the final project | passes |
+| 4 | `pytest` on the final project | 10 of 10 pass, offline |
 
 The grader agreed with all 30 human labels (agreement 1.0, kappa 1.0), above the trust rule set before the run (agreement ≥ 0.85, kappa ≥ 0.6). These are the simulator's verdicts, so a live model grader would need the same check again.
 
@@ -248,7 +250,7 @@ The second question (GC-42) is one of my own cases: the answer is not in Darb's 
 
 ## Cost per 1,000 requests
 
-Measured on the 40 golden cases: 1.7 model calls, about 844 input and 71 output tokens per request.
+Measured in Lab 4.4 on the course's 40 golden cases: 1.7 model calls, about 844 input and 71 output tokens per request.
 
 | Example price (per 1M tokens in/out) | Cost per 1,000 requests |
 |---|---|
@@ -291,9 +293,13 @@ One false positive: RK-25, a ten-digit refund reference that starts with 2, was 
 ```
 wasil/
 ├── README.md
+├── docs/
+│   ├── TECHNICAL_REPORT.md   full technical report
+│   └── RUBRIC_COMPLIANCE.md  each requirement with its evidence
+├── submission_manifest.json  every file with size and SHA-256
 ├── service.py                the HTTP service (GET /health, POST /ask)
 ├── tests/
-│   └── test_service.py       tests for the service (offline, no keys)
+│   └── test_service.py       10 tests for the service (offline, no keys)
 ├── evaluate.py               runs the 42 cases twice and writes runs.jsonl
 ├── project.json              my settings: prompt v3, step limit 4, threshold 6
 ├── cases.json                40 course cases + my 2 cases (GC-41, GC-42)

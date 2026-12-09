@@ -1,8 +1,14 @@
+"""Run the 42-case evaluation set through the assistant and log two measured runs to runs.jsonl.
+
+    uv run python evaluate.py
+
+Run 1 uses the threshold before the change; run 2 uses the saved settings. One stated change between them.
+"""
 from pathlib import Path
 from datetime import datetime, timezone
 import hashlib
 import json
-from service import StudentWasil
+from service import Settings, build_assistant
 import wasil
 import llm
 
@@ -32,7 +38,8 @@ def check(case, assistant):
 
 
 def measure(project, cases, label, threshold):
-    assistant = StudentWasil(dict(project, abstain_threshold=threshold))
+    assistant = build_assistant(Settings(provider="scripted", model=llm.MODEL, abstain_below=threshold,
+                                         step_limit=project["step_limit"]))
     llm.LEDGER.reset()
     rows = []
     for case in cases:
