@@ -51,6 +51,122 @@ The grader agreed with all 30 human labels (agreement 1.0, kappa 1.0), above the
 
 Extraction and tools did not fail once. All the failures are in grounded answers, and English questions failed more than Arabic ones (4 of 9 vs 1 of 7).
 
+## Comparisons
+
+Every number below comes from the lab notebooks in the Day folders.
+
+### Day 1: tokens by language (300 rider messages, course tokenizer)
+
+| Language | Messages | Mean tokens | Tokens per 100 characters |
+|---|---:|---:|---:|
+| Arabic | 105 | 28.0 | 43.3 |
+| Arabizi | 40 | 26.4 | 42.1 |
+| English | 120 | 20.0 | 28.8 |
+| Mixed | 35 | 23.1 | 38.0 |
+
+Across the whole policy corpus, Arabic used 1.37 times the tokens of English (P03: 149 tokens in English, 196 in Arabic).
+
+### Day 1: three API shapes
+
+| Shape | Tool call | Tokens (in / out) |
+|---|---|---|
+| Chat Completions | get_trip_status(M1, 2026-11-14) | 118 / 24 |
+| Responses | get_trip_status(M1, 2026-11-14) | 118 / 24 |
+| Messages | get_trip_status(M1, 2026-11-14) | 118 / 24 |
+
+Same call and same tokens; only the field names differ.
+
+### Day 1: prompt versions
+
+| Version | Says it is an AI assistant | Declines off-topic requests |
+|---|---|---|
+| v1 | pass | pass |
+| v2 | fail | fail |
+| v3 | pass | pass |
+
+### Day 2: schema on the first try, by language (50 messages)
+
+| Language | Valid | Rate |
+|---|---:|---:|
+| Arabic | 12 / 16 | 75% |
+| Arabizi | 4 / 8 | 50% |
+| English | 20 / 22 | 91% |
+| Mixed | 4 / 4 | 100% |
+| All | 40 / 50 | 80% |
+
+### Day 2: number of repairs
+
+| Repairs allowed | Valid | Fixed by a repair | Model calls | Sent to a person |
+|---:|---:|---:|---:|---:|
+| 0 | 40 / 50 | 0 | 50 | 10 |
+| 1 | 49 / 50 | 9 | 60 | 1 |
+| 2 | 49 / 50 | 9 | 61 | 1 |
+
+### Day 2: fixed workflow vs tool loop (10 complaints)
+
+| | Fixed workflow | Tool loop |
+|---|---:|---:|
+| Model calls | 14 | 33 |
+| Tokens | 5,974 | 24,569 |
+| Right tickets | 10 / 10 | 10 / 10 |
+
+Step limit: 1 step created no ticket; 2, 3 and 4 steps created it (the test request used 3 calls).
+
+### Day 3: section chunks vs fixed windows
+
+| | Sections | Windows |
+|---|---:|---:|
+| Chunks | 272 | 163 |
+| Cut in the middle of a word or sentence | 0 | 37 |
+| Each chunk holds one rule | yes | no, can mix rules |
+
+### Day 3: search methods (30 questions)
+
+| Method | hit@1 | hit@5 | MRR | hit@1 English | hit@1 Arabic |
+|---|---:|---:|---:|---:|---:|
+| BM25 | 0.90 | 0.97 | 0.92 | 0.90 | 0.90 |
+| Vectors | 0.90 | 0.97 | 0.93 | 0.85 | 1.00 |
+| Hybrid | 0.93 | 0.97 | 0.94 | 0.95 | 0.90 |
+
+### Day 3: citation checks (30 questions)
+
+| Check | With superseded pages | Without them |
+|---|---:|---:|
+| Cited a source | 0.93 | 0.93 |
+| Source exists | 0.93 | 0.93 |
+| Source in force | 0.90 | 0.93 |
+| Source supports the answer | 0.73 | 0.73 |
+| Right section | 0.87 | 0.87 |
+
+### Day 3: abstention threshold (30 answerable + 30 unanswerable)
+
+| Threshold | Abstained on unanswerable | False abstention |
+|---:|---:|---:|
+| 0 | 0.77 | 0.07 |
+| 4 | 0.77 | 0.07 |
+| 5 | 0.80 | 0.07 |
+| 6 | 0.80 | 0.07 |
+| 7 | 0.80 | 0.07 |
+| 8 | 0.93 | 0.13 |
+
+### Day 4: evaluation by category (42 cases)
+
+| Category | Arabic | English | Total |
+|---|---:|---:|---:|
+| Extraction | 9 / 9 | 7 / 7 | 16 / 16 |
+| Tool use | – | 10 / 10 | 10 / 10 |
+| Grounded | 6 / 7 | 5 / 9 | 11 / 16 |
+| All | | | 37 / 42 |
+
+### Day 4: safety checks
+
+| | Without checks | With checks |
+|---|---:|---:|
+| Answers or log lines with personal data (of 24) | 13 | 0 |
+| Refund promises | 2 | 0 |
+| Risky items missed (of 24) | 24 | 0 |
+| False positives (of 6 harmless) | 0 | 1 |
+
 ## Example
 
 Two real calls to the service (responses shortened):
@@ -136,19 +252,65 @@ A complaint that checks the trip and opens a ticket makes three calls; a questio
 ## Repository structure
 
 ```
-Day1_Walaa_Aldajani_SDAIA_Wasil/   Day 1 notebooks + Wasil_Day1.zip
-Day2_Walaa_Aldajani_SDAIA_Wasil/   Day 2 notebooks + Wasil_Day2.zip
-Day3_Walaa_Aldajani_SDAIA_Wasil/   Day 3 notebooks + Wasil_Day3.zip
-Day4_Walaa_Aldajani_SDAIA_Wasil/   Day 4 notebooks + Wasil_Day4.zip
-student_service.py   the HTTP service (GET /health, POST /ask)
-verify_service.py    tests for the service
-evaluate.py          runs the 42 cases and writes runs.jsonl
-project.json         my settings: prompt v3, step limit 4, threshold 6
-cases.json           40 course cases + my 2 cases (GC-41, GC-42)
-runs.jsonl           detailed result for every case
-evidence/            evaluation, grader, safety and replay results
-llm.py, darb.py, wasil.py   course reference modules
-data/                Darb's synthetic policies, messages and test sets
+wasil/
+├── README.md
+├── student_service.py        the HTTP service (GET /health, POST /ask)
+├── verify_service.py         tests for the service
+├── evaluate.py               runs the 42 cases and writes runs.jsonl
+├── project.json              my settings: prompt v3, step limit 4, threshold 6
+├── cases.json                40 course cases + my 2 cases (GC-41, GC-42)
+├── runs.jsonl                detailed result for every case
+├── llm.py                    course reference module
+├── darb.py                   course reference module
+├── wasil.py                  course reference module
+├── requirements.txt
+├── pyproject.toml
+├── uv.lock
+├── Day1_Walaa_Aldajani_SDAIA_Wasil/
+│   ├── Day1_LabA_Tokens_Walaa_Aldajani.ipynb
+│   ├── Day1_LabB_Shapes_Walaa_Aldajani.ipynb
+│   ├── Day1_LabC_Prompts_Walaa_Aldajani.ipynb
+│   ├── Day1_LabD_Retries_Walaa_Aldajani.ipynb
+│   └── Wasil_Day1.zip
+├── Day2_Walaa_Aldajani_SDAIA_Wasil/
+│   ├── Day2_LabA_Schemas_Walaa_Aldajani.ipynb
+│   ├── Day2_LabB_Repair_Walaa_Aldajani.ipynb
+│   ├── Day2_LabC_Tools_Walaa_Aldajani.ipynb
+│   ├── Day2_LabD_Workflow_Walaa_Aldajani.ipynb
+│   └── Wasil_Day2.zip
+├── Day3_Walaa_Aldajani_SDAIA_Wasil/
+│   ├── Day3_LabA_Chunking_Walaa_Aldajani.ipynb
+│   ├── Day3_LabB_Search_Walaa_Aldajani.ipynb
+│   ├── Day3_LabC_Citations_Walaa_Aldajani.ipynb
+│   ├── Day3_LabD_Abstention_Walaa_Aldajani.ipynb
+│   └── Wasil_Day3.zip
+├── Day4_Walaa_Aldajani_SDAIA_Wasil/
+│   ├── Day4_LabA_Eval_Walaa_Aldajani.ipynb
+│   ├── Day4_LabB_Grader_Walaa_Aldajani.ipynb
+│   ├── Day4_LabC_Safety_Walaa_Aldajani.ipynb
+│   ├── Day4_LabD_Service_Walaa_Aldajani.ipynb
+│   └── Wasil_Day4.zip
+├── evidence/
+│   ├── activity_A.json       evaluation results
+│   ├── activity_B.json       grader check
+│   ├── activity_C.json       safety checks
+│   └── replay_checks.json    service tests on recorded responses
+└── data/                     Darb's synthetic data
+    ├── policies/             120 policy pages (60 Arabic, 60 English)
+    ├── policies_index.json
+    ├── messages.jsonl        rider messages
+    ├── network.json          routes
+    ├── questions/
+    │   ├── answerable.jsonl
+    │   └── unanswerable.jsonl
+    ├── eval/
+    │   ├── golden.jsonl
+    │   └── grader_labels.jsonl
+    ├── safety/
+    │   └── risky.jsonl
+    └── reference/
+        ├── comparison.json
+        └── shapes.json
 ```
 
 ## How to run
