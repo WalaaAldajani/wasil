@@ -175,3 +175,9 @@ To re-run the evaluation: `python evaluate.py`
 ## Acknowledgements
 
 Built on the [SDAIA Academy AE-203](https://github.com/SDAIAAcademy/ae-203) course materials and reference modules.
+
+## Training program
+
+This project was completed for the **Building AI Systems and Agents** program (بناء أنظمة ووكلاء الذكاء الاصطناعي), delivered by **SDAIA Academy** as an in-person program in Riyadh, 6–9 December 2026.
+
+Training-program reference: [SDAIA Academy on GitHub](https://github.com/SDAIAAcademy)
