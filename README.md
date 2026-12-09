@@ -8,6 +8,21 @@ Wasil is a bilingual (Arabic/English) assistant for riders of Darb, a fictional 
 
 **Documents:** [Technical report](docs/TECHNICAL_REPORT.md) · [Requirements and evidence](docs/RUBRIC_COMPLIANCE.md) · [Submission manifest](submission_manifest.json) · [Measured runs](runs.jsonl)
 
+## Overview
+
+Wasil is a bilingual (Arabic/English) AI assistant for riders of Darb, a fictional transit authority. It turns free-text rider messages into structured requests, checks trip status through tools, opens tickets for complaints, and answers policy questions only from Darb's published policies, with a verified citation, or abstains when the answer is not there.
+
+It is built as a tested web service (`GET /health`, `POST /ask`) and evaluated on 42 cases across extraction, tool use and grounded answers. Two measured runs with one stated change (abstention threshold 4 → 6) moved the pass rate from 36/42 to 37/42. Personal data is masked before the model and the log, instructions hidden in messages are flagged and sent to a person, and Wasil never promises a refund.
+
+| | |
+|---|---|
+| Languages | Arabic, English, Arabizi |
+| Service | FastAPI, 10 offline tests |
+| Evaluation | 42 cases, 2 logged runs |
+| Grounding | hybrid search, code-checked citations, abstention threshold 6 |
+| Safety | personal-data masking, instruction flagging, output check |
+| Data | synthetic (Darb), no API key needed |
+
 ## Run it
 
 Python 3.11, 3.12 or 3.13, from this folder:
